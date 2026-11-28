@@ -6,10 +6,11 @@
 
 | Version | Supported |
 | --- | --- |
+| 1.1.x | Yes |
 | 1.0.x | Yes |
 | Earlier versions | No |
 
-The current stable release is 1.0.1.
+The current stable release is 1.1.0.
 
 ## Reporting a Vulnerability
 

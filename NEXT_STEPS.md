@@ -1,17 +1,18 @@
 # Nächste Schritte – Skybreak Protocol
 
-**Stand:** 30. August 2026
+**Stand:** 28. November 2026
 
-**Ausgangsstand:** Final `1.0.1`
+**Ausgangsstand:** Final `1.1.0`
 
 Diese Datei enthält ausschließlich bestätigte, noch offene Punkte. Erledigte oder durch spätere Änderungen ungültige Punkte werden entfernt; bei jeder relevanten Änderung muss sie zusammen mit `PROJECT_CONTEXT.md`, `CHAT_TEMPLATE.md` und `PORTFOLIO_UPDATE.md` geprüft werden.
 
 ## Priorität 1 – Spielablauf auf echten Geräten abnehmen
 
-Die Build-Prüfungen für Final `1.0.1` sind erfolgreich, aber noch kein vollständiger, manueller Browser-Durchlauf für diesen veröffentlichten Stand dokumentiert. Mit ausdrücklicher Browser-Erlaubnis prüfen:
+Die Build-Prüfungen für Final `1.1.0` sind erfolgreich, aber noch kein vollständiger, manueller Browser-Durchlauf für diesen veröffentlichten Stand dokumentiert. Mit ausdrücklicher Browser-Erlaubnis prüfen:
 
 - alle drei Schwierigkeitsstufen in mehreren Leveln: Gegner-/Bosszahlen, Boss-Fallverhalten, gestaffelte Schüsse, Schilde, Truhen, Wände und Doppelstege;
 - Phasenblöcke und bewegliche Stege über den vollständigen 15-Etagen-Aufstieg auf Lesbarkeit, Verteilung und faire Erreichbarkeit;
+- Hoch und Ultra mit eingeschalteter 3D-Grafik auf Mobilgeräten prüfen, einschließlich des Wechsels zurück zu 2D;
 - die von Stegen abgehenden Fallobjekte auf Timing und darauf, dass keine zusätzlichen Gefahren am oberen Bildschirmrand entstehen;
 - schnelle aufeinanderfolgende Levelwechsel, Neustart, Pause/Fortsetzen, Musik aus/ein und Rückkehr zum Startmenü: nie mehr als ein hörbarer Musiktrack;
 - kompakte mobile Startansicht, einklappbare Optionen, Profil-Reset und die lokale Cheat-Sequenz.

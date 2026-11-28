@@ -2,8 +2,8 @@
 
 **Stand:** 28. November 2026
 
-**Öffentliche Version:** `1.0.1`
-**Arbeitsstand:** Die Aktualisierung zu `1.0.1` enthält Optimierungen für Partikel, Kollisionsprüfungen und Ultra. Das [Prüfprotokoll](docs/PERFORMANCE.md) enthält die Messungen und den Umfang der Tests.
+**Öffentliche Version:** `1.1.0`
+**Arbeitsstand:** Final `1.1.0` bündelt die optionale 3D-Spielwelt und die Optimierungen für Partikel, Kollisionen und Ultra. Das [Prüfprotokoll](docs/PERFORMANCE.md) enthält die Messungen und den Umfang der Tests.
 
 Bei Hoch und Ultra lässt sich die Three.js-Ansicht im Startmenü einschalten. Sie ist anfangs aus. Der lokale Testlink `?drone3d=1` kann die Ansicht vorwählen, solange keine Wahl gespeichert ist. Jeder Sektor hat eigene animierte 3D-Objekte vor der bestehenden Kulisse. Der Siegestanz des Roboters nutzt ebenfalls sein 3D-Modell. Die Kollisionsberechnung bleibt zweidimensional.
 

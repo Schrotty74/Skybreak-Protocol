@@ -1,8 +1,8 @@
-# Unveröffentlichte Änderungen seit Skybreak Protocol 1.0.1
+# Unveröffentlichte Änderungen seit Skybreak Protocol 1.1.0
 
 ## Umgesetzt
 
-Die Aktualisierung vom 28. November 2026 steht in den [Versionshinweisen](releases/1.0.1.md) und im [Prüfprotokoll](PERFORMANCE.md).
+Aktuell sind keine weiteren Änderungen eingetragen.
 
 ## Geplant: Grafik und Präsentation
 
