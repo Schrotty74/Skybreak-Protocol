@@ -11,11 +11,12 @@ function cappedPixelRatio(rect: DOMRect, preferredRatio: number, resolution: Ren
   return Math.min(preferredRatio, target.width / Math.max(1, rect.width), target.height / Math.max(1, rect.height), maxTextureSize / Math.max(1, rect.width), maxTextureSize / Math.max(1, rect.height));
 }
 export type EffectCleanup = () => void;
+export type SceneInstances = { data: Float32Array; count: number };
 
 export async function startWebGpuEffects(
   canvas: HTMLCanvasElement,
   updateRenderer: (name: string) => void,
-  getSceneInstances: () => Float32Array,
+  getSceneInstances: (limit: number) => SceneInstances,
   getResolution: () => RenderResolution,
   getAtmosphereIntensity: () => number,
   updateGpuFrameMs?: (milliseconds: number | null) => void,
@@ -238,6 +239,7 @@ export async function startWebGpuEffects(
     layout: pipeline.getBindGroupLayout(0),
     entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
   });
+  const uniformData = new Float32Array(4);
   const showcaseUniformBuffers = Array.from({ length: 7 }, (_, index) => device.createBuffer({
     label: `Skybreak Showcase postprocess uniforms ${index + 1}`,
     size: 16,
@@ -367,7 +369,11 @@ export async function startWebGpuEffects(
     const showcaseActive = atmosphereIntensity > 1.2;
     const shaderTime = time * 0.001;
     const sampleTimestamp = Boolean(showcaseActive && querySet && timestampResolveBuffer && timestampReadBuffer && !timestampPending && time - lastTimestampSample >= 750);
-    device.queue.writeBuffer(uniformBuffer, 0, new Float32Array([width, height, shaderTime, atmosphereIntensity]));
+    uniformData[0] = width;
+    uniformData[1] = height;
+    uniformData[2] = shaderTime;
+    uniformData[3] = atmosphereIntensity;
+    device.queue.writeBuffer(uniformBuffer, 0, uniformData);
     const encoder = device.createCommandEncoder({ label: "Skybreak Ultra frame" });
     const frameView = context.getCurrentTexture().createView();
     const pass = encoder.beginRenderPass({
@@ -386,10 +392,9 @@ export async function startWebGpuEffects(
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindGroup);
     pass.draw(3);
-    const instances = getSceneInstances();
-    const instanceCount = Math.min(Math.floor(instances.length / 8), instanceCapacity);
+    const { data, count: instanceCount } = getSceneInstances(instanceCapacity);
     if (instanceCount > 0) {
-      device.queue.writeBuffer(instanceBuffer, 0, instances.subarray(0, instanceCount * 8));
+      device.queue.writeBuffer(instanceBuffer, 0, data, 0, instanceCount * 8);
       pass.setPipeline(instancePipeline);
       pass.setVertexBuffer(0, quadBuffer);
       pass.setVertexBuffer(1, instanceBuffer);
@@ -398,12 +403,10 @@ export async function startWebGpuEffects(
     pass.end();
     if (showcaseActive) {
       for (let passIndex = 0; passIndex < showcaseBindGroups.length; passIndex += 1) {
-        // Three serial passes intentionally compound different turbulence phases.
-        device.queue.writeBuffer(
-          showcaseUniformBuffers[passIndex],
-          0,
-          new Float32Array([width, height, shaderTime + passIndex * 4.73, atmosphereIntensity * (1 + passIndex * .16)]),
-        );
+        // Each upload copies the uniforms before the scratch array is reused.
+        uniformData[2] = shaderTime + passIndex * 4.73;
+        uniformData[3] = atmosphereIntensity * (1 + passIndex * .16);
+        device.queue.writeBuffer(showcaseUniformBuffers[passIndex], 0, uniformData);
         const postPass = encoder.beginRenderPass({
           colorAttachments: [{ view: frameView, loadOp: "load", storeOp: "store" }],
           timestampWrites: sampleTimestamp && passIndex === showcaseBindGroups.length - 1
@@ -426,7 +429,7 @@ export async function startWebGpuEffects(
     if (sampleTimestamp && timestampReadBuffer) {
       void timestampReadBuffer.mapAsync((globalThis as any).GPUMapMode?.READ ?? 1)
         .then(() => {
-          const values = new BigUint64Array(timestampReadBuffer.getMappedRange().slice(0));
+          const values = new BigUint64Array(timestampReadBuffer.getMappedRange());
           const milliseconds = Number(values[1] - values[0]) / 1_000_000;
           timestampReadBuffer.unmap();
           if (Number.isFinite(milliseconds) && milliseconds >= 0) updateGpuFrameMs?.(Math.round(milliseconds * 10) / 10);
@@ -459,7 +462,7 @@ export async function startWebGpuUltraRenderer(
   canvas: HTMLCanvasElement,
   sourceCanvas: HTMLCanvasElement,
   updateRenderer: (name: string) => void,
-  getSceneInstances: () => Float32Array,
+  getSceneInstances: (limit: number) => SceneInstances,
   updateFrameRate: (fps: number) => void,
   getFrameRateMode: () => "60" | "120" | "unlimited",
   updateThermalProtection: (active: boolean) => void,
@@ -725,7 +728,11 @@ export async function startWebGpuUltraRenderer(
   let active = true;
   let animation = 0;
   let workerBusy = false;
-  let workerInstances = new Float32Array(0);
+  const uniformData = new Float32Array(8);
+  uniformData[3] = 1;
+  let workerBuffer: ArrayBuffer | undefined;
+  let recycledWorkerBuffer: ArrayBuffer | undefined;
+  let workerCount = 0;
   let targetFps = 60;
   let postQuality = 2;
   let lastAnimationFrame = performance.now();
@@ -733,9 +740,13 @@ export async function startWebGpuUltraRenderer(
   let nextFrameDue = 0;
   let lastWorkerPost = 0;
 
-  worker.onmessage = (event: MessageEvent<{ buffer: ArrayBuffer; renderScale: number; targetFps: number; postQuality: number }>) => {
+  worker.onmessage = (event: MessageEvent<{ buffer: ArrayBuffer; count: number; renderScale: number; targetFps: number; postQuality: number }>) => {
     workerBusy = false;
-    workerInstances = new Float32Array(event.data.buffer);
+    // Keep the latest frame available for repeated uploads. Only the previous
+    // frame returns to the worker after ownership of the new buffer arrives.
+    recycledWorkerBuffer = workerBuffer;
+    workerBuffer = event.data.buffer;
+    workerCount = Math.min(event.data.count, instanceCapacity);
     renderScale = Math.max(0.62, Math.min(1, event.data.renderScale));
     postQuality = Math.max(0, Math.min(2, event.data.postQuality));
     updateThermalProtection(postQuality < 2);
@@ -761,7 +772,13 @@ export async function startWebGpuUltraRenderer(
     if (!workerBusy && time - lastWorkerPost >= 24) {
       workerBusy = true;
       lastWorkerPost = time;
-      worker.postMessage({ type: "tick", time, frameDelta: animationDelta, frameRateMode: getFrameRateMode(), mobile, rainCount: 220 });
+      const tick = { type: "tick", time, frameDelta: animationDelta, frameRateMode: getFrameRateMode(), mobile, rainCount: 220 };
+      if (recycledWorkerBuffer) {
+        worker.postMessage({ ...tick, buffer: recycledWorkerBuffer }, [recycledWorkerBuffer]);
+        recycledWorkerBuffer = undefined;
+      } else {
+        worker.postMessage(tick);
+      }
     }
 
     const frameInterval = targetFps > 0 ? 1000 / targetFps : 0;
@@ -804,16 +821,16 @@ export async function startWebGpuUltraRenderer(
       return;
     }
 
-    const sceneInstances = getSceneInstances();
-    const workerCount = Math.min(workerInstances.length / 8, instanceCapacity);
-    const sceneCount = Math.min(sceneInstances.length / 8, instanceCapacity - workerCount);
-    if (workerCount > 0) device.queue.writeBuffer(instanceBuffer, 0, workerInstances.subarray(0, workerCount * 8));
-    if (sceneCount > 0) device.queue.writeBuffer(instanceBuffer, workerCount * 32, sceneInstances.subarray(0, sceneCount * 8));
-    const bloomStrength = postQuality >= 2 ? 0.42 : postQuality >= 1 ? 0.22 : 0;
-    const reflectionStrength = postQuality >= 2 ? 0.16 : postQuality >= 1 ? 0.07 : 0;
-    device.queue.writeBuffer(uniformBuffer, 0, new Float32Array([
-      width, height, time * 0.001, 1, postQuality, bloomStrength, reflectionStrength, 0,
-    ]));
+    const { data, count: sceneCount } = getSceneInstances(instanceCapacity - workerCount);
+    if (workerBuffer && workerCount > 0) device.queue.writeBuffer(instanceBuffer, 0, workerBuffer, 0, workerCount * 32);
+    if (sceneCount > 0) device.queue.writeBuffer(instanceBuffer, workerCount * 32, data, 0, sceneCount * 8);
+    uniformData[0] = width;
+    uniformData[1] = height;
+    uniformData[2] = time * 0.001;
+    uniformData[4] = postQuality;
+    uniformData[5] = postQuality >= 2 ? 0.42 : postQuality >= 1 ? 0.22 : 0;
+    uniformData[6] = postQuality >= 2 ? 0.16 : postQuality >= 1 ? 0.07 : 0;
+    device.queue.writeBuffer(uniformBuffer, 0, uniformData);
 
     const encoder = device.createCommandEncoder({ label: "Skybreak Ultra frame" });
     const pass = encoder.beginRenderPass({

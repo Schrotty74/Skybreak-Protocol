@@ -65,6 +65,8 @@ Für jede Stufe steht ein Bildraten-Limit mit 60 FPS, bis 120 FPS oder ohne Limi
 
 Um alle Level, Roboter-Modelle und den Hologramm-Avatar im lokalen Browserprofil freizuschalten, **SFX AUS/AN** innerhalb von fünf Sekunden zweimal schalten und danach innerhalb von fünf Sekunden **MUSIK AUS** wählen. Die Bestätigung erscheint direkt über dem Startbildschirm. Die Freischaltung bleibt vollständig lokal.
 
+**3D-Grafik** steht bei Hoch und Ultra zur Wahl. Sie ist anfangs ausgeschaltet und nutzt WebGL2. Die Kollisionsberechnung bleibt auch mit den neuen Modellen und Kulissen zweidimensional. Die folgenden Leistungswerte stammen aus der Zeit vor dem optionalen 3D-Modus.
+
 ## Ultra, WebGPU und Leistung
 
 Ultra ergänzt eine vollständige WebGPU-Pipeline und fordert die Hochleistungs-GPU des Browsers an. Unter macOS wird WebGPU auf Metal abgebildet; auf aktuellen NVIDIA- und AMD-Systemen kommt die native GPU-Anbindung des Browsers zum Einsatz. Gegenüber Hoch bietet Ultra dichteren mehrschichtigen Nebel und Regen, Energiegitter, animierte Lichtstrahlen, stärkeren Bloom, bildschirmbasierte Neonreflexionen, chromatische Bearbeitung, Tone-Mapping und Auflösungen bis 4K.

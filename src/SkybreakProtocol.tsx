@@ -16,12 +16,13 @@ if (typeof window !== "undefined" && new URLSearchParams(window.location.search)
 import { createAudio } from "./gameAudio";
 import { drawLevelBackgroundAnimation } from "./game/renderBackground";
 import { drawAnimatedBikiniAvatar, drawHologramDancer, drawLevelRobot, getPreparedChestSprite, getPreparedEnemySprite, getPreparedParticleSprite } from "./game/renderEntities";
-import { startWebGlEffects, startWebGpuEffects, startWebGpuUltraRenderer, type EffectCleanup } from "./game/webgpuEffects";
+import { startWebGlEffects, startWebGpuEffects, startWebGpuUltraRenderer, type EffectCleanup, type SceneInstances } from "./game/webgpuEffects";
 import { BLOCK_EXPLOSION_STYLES, FALLING_HAZARD_STYLES, type BlockExplosionStyle, LEVEL_BACKDROP_FILES, LEVEL_COUNT, LEVEL_GAMEPLAY, LEVEL_THEMES } from "./levelData";
 
 type GameStatus = "ready" | "playing" | "paused" | "chestChoice" | "celebration" | "bikiniShowcase" | "upgrade" | "gameover" | "won";
 type InputKey = BindableAction;
 type Quality = "low" | "medium" | "high" | "ultra";
+const supportsWorld3d = (quality: Quality) => quality === "high" || quality === "ultra";
 type ChallengeMode = "standard" | "noDamage" | "scoreRush";
 type RenderResolution = "720p" | "1080p" | "4k";
 type Difficulty = "easy" | "medium" | "hard";
@@ -111,13 +112,23 @@ function cappedPixelRatio(rect: DOMRect, preferredRatio: number, resolution: Ren
   );
 }
 
+const particleColors = new Map<string, [number, number, number]>();
+const emptySceneInstances: SceneInstances = { data: new Float32Array(0), count: 0 };
+const MAX_SCENE_INSTANCES = 34000;
+const ultraLaneSway = new Float64Array(200);
+
 function colorChannels(color: string): [number, number, number] {
+  const cached = particleColors.get(color);
+  if (cached) return cached;
   const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(color);
-  if (!match) return [0.08, 0.82, 1];
-  return [parseInt(match[1], 16) / 255, parseInt(match[2], 16) / 255, parseInt(match[3], 16) / 255];
+  const channels: [number, number, number] = match
+    ? [parseInt(match[1], 16) / 255, parseInt(match[2], 16) / 255, parseInt(match[3], 16) / 255]
+    : [0.08, 0.82, 1];
+  particleColors.set(color, channels);
+  return channels;
 }
 
-import { addDestructibleWalls, addDoubleDecks, applyEasyAssists, buildLevel, FLOOR_BASE_Y, FLOOR_SPACING, GRAVITY, JUMP_SPEED, LEVEL_FLOORS, levelProgress, makeWorld, MOVE_SPEED, PLAYER_H, PLAYER_W, placeWorldAtLevel, setBossLayout, setChestLayout, setEnemyLayout, setGuardianIntegrity, setMovingBlockLayout, setPhaseBlockLayout, themeColor, TILE, tileIsActive, WORLD_TOP, type Chest, type Enemy, type Objective, type Particle, type Player, type Tile, type TileMode, type World } from "./game/world";
+import { addDestructibleWalls, addDoubleDecks, applyEasyAssists, buildLevel, FLOOR_BASE_Y, FLOOR_SPACING, GRAVITY, JUMP_SPEED, LEVEL_FLOORS, levelProgress, makeWorld, MOVE_SPEED, PLAYER_H, PLAYER_W, placeWorldAtLevel, setBossLayout, setChestLayout, setEnemyLayout, setGuardianIntegrity, setMovingBlockLayout, setPhaseBlockLayout, themeColor, TILE, tileIsActive, chestAt, spawnParticle, recycleExpiredParticles, WORLD_TOP, type Chest, type Enemy, type Objective, type Player, type Tile, type TileMode, type World } from "./game/world";
 
 
 const CHEST_POWER_UPS: PowerUpKind[] = ["shield", "life", "score", "overdrive"];
@@ -231,6 +242,8 @@ type NeonAscentProps = {
 export default function NeonAscent({ language = "en", languageHref = "./de/", iconSrc = "./icon-512.png" }: NeonAscentProps) {
   const isDe = language === "de";
   const benchmarkParameters = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const showWorld3dPreview = APP_BUILD_CHANNEL === "dev" && benchmarkParameters?.get("drone3d") === "1";
+  const [world3dPreview, setWorld3dPreview] = useState<string | false | null>(null);
   const benchmarkMode = benchmarkParameters?.get("benchmark") === "1";
   const benchmarkVariant = benchmarkParameters?.get("variant") || "standard";
   const benchmarkQuality = benchmarkParameters?.get("quality") as Quality | null;
@@ -239,13 +252,16 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
   const fxCanvasRef = useRef<HTMLCanvasElement>(null);
   const bikiniAvatarImageRef = useRef<HTMLImageElement | null>(null);
   const levelBackdropImagesRef = useRef<(HTMLImageElement | null)[]>(Array(LEVEL_BACKDROP_FILES.length).fill(null));
-  const worldRef = useRef<World>(makeWorld());
+  const worldRef = useRef<World>(null!);
+  if (worldRef.current === null) worldRef.current = makeWorld();
+  const sceneInstancesRef = useRef<SceneInstances | null>(null);
   const inputRef = useRef<Record<InputKey, boolean>>({ left: false, right: false, jump: false, attack: false });
   const pressedRef = useRef<Record<InputKey, boolean>>({ left: false, right: false, jump: false, attack: false });
   const audioRef = useRef<ReturnType<typeof createAudio> | null>(null);
   const soundEnabledRef = useRef(true);
   const musicEnabledRef = useRef(true);
   const qualityRef = useRef<Quality>("medium");
+  const world3dEnabledRef = useRef(showWorld3dPreview);
   const renderResolutionRef = useRef<RenderResolution>("1080p");
   const mobileHighThermalRef = useRef({ active: false, samples: 0, totalWork: 0 });
   const desktopUltraPerformanceRef = useRef({ scale: 1, samples: 0, totalFrameMs: 0 });
@@ -291,6 +307,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
   const [thermalProtection, setThermalProtection] = useState(false);
   const [desktopUltraScale, setDesktopUltraScale] = useState(1);
   const [quality, setQuality] = useState<Quality>("medium");
+  const [world3dEnabled, setWorld3dEnabled] = useState(showWorld3dPreview);
   const [renderResolution, setRenderResolution] = useState<RenderResolution>("1080p");
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const [immersiveMode, setImmersiveMode] = useState(false);
@@ -647,6 +664,10 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
       : coarsePointer ? "medium" : "high";
     qualityRef.current = initialQuality;
     setQuality(initialQuality);
+    const storedWorld3d = forceProfileReset ? null : getStoredItem("skybreak-3d-graphics");
+    const initialWorld3d = storedWorld3d === "true" || (storedWorld3d === null && showWorld3dPreview);
+    world3dEnabledRef.current = initialWorld3d;
+    setWorld3dEnabled(initialWorld3d);
     const initialUltraScale = 1;
     desktopUltraPerformanceRef.current = { scale: initialUltraScale, samples: 0, totalFrameMs: 0 };
     setDesktopUltraScale(initialUltraScale);
@@ -765,6 +786,12 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
     window.dispatchEvent(new Event("skybreak-quality"));
   };
 
+  const chooseWorld3d = (enabled: boolean) => {
+    world3dEnabledRef.current = enabled;
+    setWorld3dEnabled(enabled);
+    setStoredItem("skybreak-3d-graphics", String(enabled));
+  };
+
   const chooseFrameRate = (next: FrameRateMode) => {
     mobileUltra120Ref.current = next === "120";
     ultraUnlimitedRef.current = next === "unlimited";
@@ -796,7 +823,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
     });
     world.showcaseBenchmark = false;
     world.showcaseLastBurst = -1;
-    world.particles = [];
+    world.particles.length = 0;
     world.status = "ready";
     world.powerUpMessage = isDe ? "SHOWCASE FERTIG // ERGEBNIS UNTEN" : "SHOWCASE COMPLETE // RESULT BELOW";
     world.powerUpMessageTime = 3;
@@ -856,13 +883,39 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
     }
   };
 
-  const getUltraSceneInstances = useCallback(() => {
+  const getUltraSceneInstances = useCallback((limit: number) => {
     const world = worldRef.current;
     const view = renderViewRef.current;
-    const instances: number[] = [];
+    const stressScene = world.showcaseBenchmark || (
+      LOCAL_LEVEL_ONE_ULTRA_STRESS_TEST
+      && world.status === "playing"
+      && world.sector === 1
+      && qualityRef.current === "ultra"
+    );
+    const maxCount = Math.min(limit, MAX_SCENE_INSTANCES);
+    const instances = sceneInstancesRef.current ??= { data: new Float32Array(512 * 8), count: 0 };
+    if (stressScene && instances.data.length < maxCount * 8) {
+      instances.data = new Float32Array(maxCount * 8);
+    }
+    instances.count = 0;
     const add = (x: number, y: number, width: number, height: number, r: number, g: number, b: number, alpha: number) => {
-      if (x < -0.1 || x > 1.1 || y < -0.1 || instances.length >= 34000 * 8) return;
-      instances.push(x, y, width, height, r, g, b, alpha);
+      if (x < -0.1 || x > 1.1 || y < -0.1 || instances.count >= maxCount) return;
+      const offset = instances.count * 8;
+      if (offset === instances.data.length) {
+        const data = new Float32Array(Math.min(instances.data.length * 2, maxCount * 8));
+        data.set(instances.data);
+        instances.data = data;
+      }
+      const data = instances.data;
+      data[offset] = x;
+      data[offset + 1] = y;
+      data[offset + 2] = width;
+      data[offset + 3] = height;
+      data[offset + 4] = r;
+      data[offset + 5] = g;
+      data[offset + 6] = b;
+      data[offset + 7] = alpha;
+      instances.count += 1;
     };
 
     for (const tile of world.tiles) {
@@ -894,17 +947,15 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
     }
     // Medium keeps the reliable fixed chests from Easy and additionally gains
     // its roaming chest. Hard stays focused on the timed roaming reward.
-    const ultraChests = [...world.chests];
-    if (world.roamingChest) ultraChests.push(world.roamingChest);
-    if (world.roamingChestSecondary) ultraChests.push(world.roamingChestSecondary);
-    for (const chest of ultraChests) {
-      if (chest.opened || chest.x + 42 < world.cameraX - 60 || chest.x > world.cameraX + view.width + 60 || chest.y < world.cameraY - 50 || chest.y > world.cameraY + view.height + 50) continue;
+    for (let index = 0; index < world.chests.length + 2; index += 1) {
+      const chest = chestAt(world, index);
+      if (!chest || chest.opened || chest.x + 42 < world.cameraX - 60 || chest.x > world.cameraX + view.width + 60 || chest.y < world.cameraY - 50 || chest.y > world.cameraY + view.height + 50) continue;
       add(
         (chest.x - world.cameraX + 19) / view.width,
         (chest.y - world.cameraY + 14) / view.height,
         48 / view.width,
         36 / view.height,
-        chest.roaming ? 1 : 1,
+        1,
         chest.roaming ? 0.12 : 0.62,
         chest.roaming ? 0.9 : 0.08,
         0.25,
@@ -926,24 +977,23 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         Math.min(0.58, Math.max(0.12, particle.life * (particle.blockExplosion ? 0.48 : 0.34))),
       );
     }
-    const stressScene = world.showcaseBenchmark || (
-      LOCAL_LEVEL_ONE_ULTRA_STRESS_TEST
-      && world.status === "playing"
-      && world.sector === 1
-      && qualityRef.current === "ultra"
-    );
     if (stressScene) {
       // GPU-only swarm: thousands of compact instanced glows with deterministic
       // movement. They exist solely in the desktop stress scene.
       const t = world.fxTime;
       const playerX = (world.player.x - world.cameraX + PLAYER_W / 2) / view.width;
       const playerY = (world.player.y - world.cameraY + PLAYER_H / 2) / view.height;
-      for (let index = 0; index < 30000; index += 1) {
+      const laneSway = ultraLaneSway;
+      const swayTime = t * 1.2;
+      for (let lane = 0; lane < laneSway.length; lane += 1) {
+        laneSway[lane] = Math.sin(swayTime + lane) * .22;
+      }
+      for (let index = 0; index < 30000 && instances.count < maxCount; index += 1) {
         const lane = index % 200;
         const band = Math.floor(index / 200);
         const drift = (t * (0.11 + (index % 7) * .013) + index * .618) % 1;
         let x = (lane + .5 + Math.sin(t * .9 + index) * .35) / 200;
-        let y = (band + drift + Math.sin(t * 1.2 + lane) * .22) / 150;
+        let y = (band + drift + laneSway[lane]) / 150;
         if (Math.abs(x - playerX) < .20 && Math.abs(y - playerY) < .28) {
           // Relocate rather than remove: the instance count and GPU workload
           // remain identical, while the player always has a readable window.
@@ -957,7 +1007,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         add(x, y, size, size, phase === 0 ? 0 : 1, phase === 1 ? .12 : .82, phase === 2 ? 1 : .34, .008 + (index % 4) * .004);
       }
     }
-    return new Float32Array(instances);
+    return instances;
   }, []);
 
   useEffect(() => {
@@ -992,7 +1042,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
             canvas,
             sourceCanvas,
             setRenderer,
-            useGpuSceneInstances ? getUltraSceneInstances : () => new Float32Array(0),
+            useGpuSceneInstances ? getUltraSceneInstances : () => emptySceneInstances,
             (nextFps) => {
               ultraFpsRef.current = nextFps;
               setUltraFps(nextFps);
@@ -1010,7 +1060,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
           ? startWebGpuEffects(
             canvas,
             setRenderer,
-            useGpuSceneInstances ? getUltraSceneInstances : () => new Float32Array(0),
+            useGpuSceneInstances ? getUltraSceneInstances : () => emptySceneInstances,
             () => renderResolutionRef.current,
             () => (
               worldRef.current.showcaseBenchmark || (
@@ -1019,7 +1069,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
                 && worldRef.current.sector === 1
                 && qualityRef.current === "ultra"
               )
-            ) ? 2.2 : [2, 7].includes(worldRef.current.sector) ? 0 : 1,
+            ) ? 2.2 : worldRef.current.sector === 2 || worldRef.current.sector === 7 ? 0 : 1,
             (milliseconds) => { gpuFrameMsRef.current = milliseconds; },
           )
           : startFullSceneRenderer();
@@ -1232,6 +1282,31 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
     const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) as CanvasRenderingContext2D;
     if (!ctx) return;
 
+    let world3dRenderer: ReturnType<typeof import("./game/renderWorld3d").createWorldRenderer3d> = null;
+    let world3dRequested = false;
+    let disposed = false;
+    const requestWorld3d = () => {
+      world3dRequested = true;
+      void import("./game/renderWorld3d")
+        .then(({ createWorldRenderer3d }) => {
+          if (disposed) return;
+          world3dRenderer = createWorldRenderer3d();
+          if (!showWorld3dPreview) return;
+          const preview = document.createElement("canvas");
+          preview.width = 104;
+          preview.height = 64;
+          const previewContext = preview.getContext("2d");
+          if (previewContext) {
+            previewContext.translate(52, 32);
+            previewContext.scale(.85, .85);
+          }
+          setWorld3dPreview(previewContext && world3dRenderer?.drawPlayer(previewContext, worldRef.current.player, 0.35, LEVEL_THEMES[0], 1) ? preview.toDataURL() : false);
+        })
+        .catch(() => {
+          if (!disposed && showWorld3dPreview) setWorld3dPreview(false);
+        });
+    };
+
     let frame = 0;
     const view = renderViewRef.current;
     let staticBackdrop: HTMLCanvasElement | null = null;
@@ -1407,14 +1482,14 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
 
     const burst = (world: World, x: number, y: number, color: string, amount = 8) => {
       for (let i = 0; i < amount; i++) {
-        world.particles.push({
+        spawnParticle(world,
           x,
           y,
-          vx: (Math.random() - 0.5) * 260,
-          vy: (Math.random() - 0.7) * 240,
-          life: 0.35 + Math.random() * 0.35,
+          (Math.random() - 0.5) * 260,
+          (Math.random() - 0.7) * 240,
+          0.35 + Math.random() * 0.35,
           color,
-        });
+        );
       }
     };
 
@@ -1436,35 +1511,35 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         const angle = (Math.PI * 2 * index) / count + (Math.random() - .5) * .38;
         const speed = (ultra ? 145 : 108) + Math.random() * (ultra ? 210 : 130);
         const size = (ultra ? 5 : 3.5) + Math.random() * (ultra ? 9 : 5);
-        world.particles.push({
-          x: originX + (Math.random() - .5) * 12,
-          y: originY + (Math.random() - .5) * 8,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - (ultra ? 98 : 68),
-          life: (ultra ? .56 : .38) + Math.random() * (ultra ? .36 : .24),
-          color: index % 3 === 0 ? theme.warning : index % 2 ? theme.accent : theme.secondary,
-          blockExplosion: style,
+        spawnParticle(world,
+          originX + (Math.random() - .5) * 12,
+          originY + (Math.random() - .5) * 8,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed - (ultra ? 98 : 68),
+          (ultra ? .56 : .38) + Math.random() * (ultra ? .36 : .24),
+          index % 3 === 0 ? theme.warning : index % 2 ? theme.accent : theme.secondary,
+          style,
           size,
-          rotation: style === "energy-bolt" ? angle : Math.random() * Math.PI * 2,
-          spin: (Math.random() - .5) * (ultra ? 16 : 10),
-        });
+          style === "energy-bolt" ? angle : Math.random() * Math.PI * 2,
+          (Math.random() - .5) * (ultra ? 16 : 10),
+        );
       }
       // Ultra gets a compact bright core, while High uses just the material fragments.
       if (ultra) {
         for (let index = 0; index < (desktopEffects ? 10 : 4); index += 1) {
           const angle = index * Math.PI / 2 + Math.random() * .35;
-          world.particles.push({
-            x: originX,
-            y: originY,
-            vx: Math.cos(angle) * (230 + Math.random() * 75),
-            vy: Math.sin(angle) * (230 + Math.random() * 75),
-            life: .24 + Math.random() * .12,
-            color: theme.warning,
-            blockExplosion: style === "energy-bolt" ? "energy-bolt" : "solar-ray",
-            size: 14 + Math.random() * 7,
-            rotation: angle,
-            spin: 0,
-          });
+          spawnParticle(world,
+            originX,
+            originY,
+            Math.cos(angle) * (230 + Math.random() * 75),
+            Math.sin(angle) * (230 + Math.random() * 75),
+            .24 + Math.random() * .12,
+            theme.warning,
+            style === "energy-bolt" ? "energy-bolt" : "solar-ray",
+            14 + Math.random() * 7,
+            angle,
+            0,
+          );
         }
       }
     };
@@ -1534,6 +1609,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
       syncHud(world);
     };
 
+    const riftTiles: Tile[] = [];
     const update = (world: World, dt: number) => {
       if (world.status === "celebration" || world.status === "bikiniShowcase") {
         world.fxTime += dt;
@@ -1563,10 +1639,11 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         const elapsed = Math.max(0, world.fxTime - 2);
         const cameraTravel = Math.min(-(WORLD_TOP + 150), elapsed * 29);
         world.cameraY = -cameraTravel;
-        const wave = Math.sin(elapsed * 2.15);
+        const angle = elapsed * 2.15;
+        const wave = Math.sin(angle);
         p.x = 76 + ((elapsed * 128) % 790);
         p.y = world.cameraY + Math.max(94, Math.min(view.height - 112, view.height * .58)) - PLAYER_H + wave * 10;
-        p.vx = Math.cos(elapsed * 2.15) * 128;
+        p.vx = Math.cos(angle) * 128;
         p.vy = 0;
         p.grounded = false;
         p.facing = p.vx >= 0 ? 1 : -1;
@@ -1579,9 +1656,16 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         if (elapsed >= 0 && burstStep !== world.showcaseLastBurst) {
           world.showcaseLastBurst = burstStep;
           const targetY = p.y + 42 - ((burstStep % 3) * 24);
-          const target = world.tiles
-            .filter((tile) => tile.alive && tile.cracked)
-            .sort((a, b) => Math.abs(a.y - targetY) + Math.abs(a.x - p.x) - (Math.abs(b.y - targetY) + Math.abs(b.x - p.x)))[0];
+          let target: Tile | undefined;
+          let closest = Infinity;
+          for (const tile of world.tiles) {
+            if (!tile.alive || !tile.cracked) continue;
+            const distance = Math.abs(tile.y - targetY) + Math.abs(tile.x - p.x);
+            if (distance < closest) {
+              closest = distance;
+              target = tile;
+            }
+          }
           if (target) {
             target.alive = false;
             world.score += 180;
@@ -1607,14 +1691,15 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         for (const tile of world.tiles) {
           if (tile.mode === "moving") tile.x = tile.baseX + Math.sin(world.fxTime * tile.speed + tile.phaseOffset) * tile.travel;
         }
+        const particleGravity = 560 * dt;
         for (const particle of world.particles) {
           particle.life -= dt;
-          if (particle.hazard !== "laser") particle.vy += 560 * dt;
+          if (particle.hazard !== "laser") particle.vy += particleGravity;
           particle.x += particle.vx * dt;
           particle.y += particle.vy * dt;
           if (particle.spin) particle.rotation = (particle.rotation || 0) + particle.spin * dt;
         }
-        world.particles = world.particles.filter((particle) => particle.life > 0);
+        recycleExpiredParticles(world);
         return;
       }
       p.invulnerable = Math.max(0, p.invulnerable - dt);
@@ -1691,8 +1776,17 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         }
       }
 
-      const standingTile = world.tiles.find((tile) => tileIsActive(tile, world.fxTime)
-        && p.x + PLAYER_W - 7 > tile.x && p.x + 7 < tile.x + TILE && Math.abs(p.y + PLAYER_H - tile.y) < 5);
+      const standingBottom = p.y + PLAYER_H;
+      const standingLeft = p.x + 7;
+      const standingRight = p.x + PLAYER_W - 7;
+      let standingTile: Tile | undefined;
+      for (const tile of world.tiles) {
+        if (Math.abs(standingBottom - tile.y) < 5 && standingRight > tile.x
+          && standingLeft < tile.x + TILE && tileIsActive(tile, world.fxTime)) {
+          standingTile = tile;
+          break;
+        }
+      }
       if (standingTile?.mode === "moving") p.x += standingTile.x - standingTile.previousX;
       const glide = standingTile?.mode === "ice" ? 0.08 : 0.002;
       p.vx = input.left ? -MOVE_SPEED : input.right ? MOVE_SPEED : p.vx * Math.pow(glide, dt);
@@ -1718,7 +1812,11 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
       if (p.x > VIEW_W) p.x = -PLAYER_W;
       p.grounded = false;
 
+      const oldBottom = oldY + PLAYER_H;
       for (const tile of world.tiles) {
+        if (tile.mode !== "wall"
+          && !(p.vy >= 0 ? oldBottom <= tile.y + 2 && p.y + PLAYER_H >= tile.y
+            : tile.cracked && oldY >= tile.y + 16 && p.y <= tile.y + 30)) continue;
         if (!tileIsActive(tile, world.fxTime)) continue;
         if (tile.mode === "wall") {
           const overlapsY = p.y + PLAYER_H - 5 > tile.y && p.y + 5 < tile.y + TILE;
@@ -1733,7 +1831,6 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         const intersectsX = p.x + PLAYER_W - 7 > tile.x && p.x + 7 < tile.x + TILE;
         if (!intersectsX) continue;
 
-        const oldBottom = oldY + PLAYER_H;
         const newBottom = p.y + PLAYER_H;
         if (p.vy >= 0 && oldBottom <= tile.y + 2 && newBottom >= tile.y) {
           p.y = tile.y - PLAYER_H;
@@ -1766,10 +1863,17 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
       }
 
       if (p.grounded && world.mechanicCooldown <= 0) {
-        const riftTiles = world.tiles.filter((tile) => tile.mode === "rift" && tileIsActive(tile, world.fxTime));
-        const standingRift = riftTiles.find((tile) => p.x + PLAYER_W - 7 > tile.x && p.x + 7 < tile.x + TILE && Math.abs(p.y + PLAYER_H - tile.y) < 5);
-        if (standingRift && riftTiles.length > 1) {
-          const from = riftTiles.indexOf(standingRift);
+        let from = -1;
+        const bottom = p.y + PLAYER_H;
+        for (const tile of world.tiles) {
+          if (tile.mode !== "rift" || !tile.alive) continue;
+          if (from === -1 && p.x + PLAYER_W - 7 > tile.x && p.x + 7 < tile.x + TILE && Math.abs(bottom - tile.y) < 5) {
+            from = riftTiles.length;
+          }
+          riftTiles.push(tile);
+        }
+        if (from !== -1 && riftTiles.length > 1) {
+          const standingRift = riftTiles[from];
           const destination = riftTiles[(from + 2) % riftTiles.length];
           p.x = destination.x + (TILE - PLAYER_W) / 2;
           p.y = destination.y - PLAYER_H - 3;
@@ -1781,11 +1885,12 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
           burst(world, standingRift.x + TILE / 2, standingRift.y + 12, themeColor(world.sector, "secondary"), 14);
           burst(world, destination.x + TILE / 2, destination.y + 12, themeColor(world.sector, "accent"), 14);
         }
+        riftTiles.length = 0;
       }
 
-      const collectableChests = [...world.chests, ...(world.roamingChest ? [world.roamingChest] : []), ...(world.roamingChestSecondary ? [world.roamingChestSecondary] : [])];
-      for (const chest of collectableChests) {
-        if (chest.opened) continue;
+      for (let index = 0; index < world.chests.length + 2; index += 1) {
+        const chest = chestAt(world, index);
+        if (!chest || chest.opened) continue;
         const intersects = p.x + PLAYER_W > chest.x
           && p.x < chest.x + 38
           && p.y + PLAYER_H > chest.y
@@ -1866,8 +1971,11 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
             audioRef.current?.smash();
             syncHud(world);
           }
-          const frozenProjectiles = world.particles.filter((particle) => particle.hazard && Math.abs(particle.x - attackX) < reach && Math.abs(particle.y - (p.y + 20)) < 52);
-          for (const particle of frozenProjectiles) {
+          const particleCount = world.particles.length;
+          const attackY = p.y + 20;
+          for (let index = 0; index < particleCount; index += 1) {
+            const particle = world.particles[index];
+            if (!particle.hazard || Math.abs(particle.x - attackX) >= reach || Math.abs(particle.y - attackY) >= 52) continue;
             particle.life = 0;
             burst(world, particle.x, particle.y, "#72ffef", 5);
           }
@@ -1939,7 +2047,10 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
             // Prevent the expanded Medium/Hard patrol from synchronising all
             // shooters into a single unavoidable volley.
             world.enemyShotCooldown = difficultyLevel === "hard" ? 5 : 7;
-            const shooterCount = world.enemies.filter((candidate) => candidate.alive && !candidate.guardian && candidate.canShoot).length;
+            let shooterCount = 0;
+            for (const candidate of world.enemies) {
+              if (candidate.alive && !candidate.guardian && candidate.canShoot) shooterCount += 1;
+            }
             world.nextEnemyShooterSlot = (world.nextEnemyShooterSlot + 1) % Math.max(1, shooterCount);
           }
           const direction = Math.sign(p.x - enemy.x) || 1;
@@ -1965,23 +2076,23 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         if (enemy.grounded) {
           const direction = Math.sign(enemy.vx) || 1;
           const lookAheadX = enemy.x + direction * 34;
-          const walkwayContinues = world.tiles.some((tile) => tileIsActive(tile, world.fxTime)
-            && Math.abs(tile.y - (enemy.y + 32)) < 5
-            && lookAheadX + 34 > tile.x + 3
-            && lookAheadX + 4 < tile.x + TILE - 3);
-          if (!walkwayContinues) {
-            if (!enemy.guardian) enemy.vx = -enemy.vx;
-            else {
-              const bossWalkway = world.tiles.filter((tile) => tileIsActive(tile, world.fxTime)
-                && Math.abs(tile.y - (enemy.y + 32)) < 5);
-              const edge = direction > 0
-                ? Math.max(...bossWalkway.map((tile) => tile.x + TILE))
-                : Math.min(...bossWalkway.map((tile) => tile.x));
-              const reachesOuterEdge = direction > 0
-                ? enemy.x + 34 >= edge - 3
-                : enemy.x + 4 <= edge + 3;
-              if (reachesOuterEdge) enemy.vx = -enemy.vx;
+          const footY = enemy.y + 32;
+          let walkwayContinues = false;
+          let edge = direction > 0 ? -Infinity : Infinity;
+          for (const tile of world.tiles) {
+            if (Math.abs(tile.y - footY) >= 5 || !tileIsActive(tile, world.fxTime)) continue;
+            if (lookAheadX + 34 > tile.x + 3 && lookAheadX + 4 < tile.x + TILE - 3) {
+              walkwayContinues = true;
+              break;
             }
+            if (enemy.guardian) {
+              edge = direction > 0 ? Math.max(edge, tile.x + TILE) : Math.min(edge, tile.x);
+            }
+          }
+          if (!walkwayContinues && (!enemy.guardian || (direction > 0
+            ? enemy.x + 34 >= edge - 3
+            : enemy.x + 4 <= edge + 3))) {
+            enemy.vx = -enemy.vx;
           }
         }
         enemy.vy += GRAVITY * (enemy.kind === 5 ? 0.24 : enemyArchetype === 2 ? 0.4 : 0.78) * dt;
@@ -1995,17 +2106,19 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
           enemy.vx = -Math.abs(enemy.vx);
         }
         enemy.grounded = false;
-        for (const tile of world.tiles) {
-          if (!tileIsActive(tile, world.fxTime)) continue;
-          const horizontal = enemy.x + 34 > tile.x && enemy.x + 4 < tile.x + TILE;
-          if (!horizontal) continue;
-          const oldBottom = enemyOldY + 32;
-          const newBottom = enemy.y + 32;
-          if (enemy.vy >= 0 && oldBottom <= tile.y + 3 && newBottom >= tile.y) {
-            enemy.y = tile.y - 32;
-            enemy.vy = 0;
-            enemy.grounded = true;
-            break;
+        if (enemy.vy >= 0) {
+          const oldFootY = enemyOldY + 32;
+          const newFootY = enemy.y + 32;
+          const left = enemy.x + 4;
+          const right = enemy.x + 34;
+          for (const tile of world.tiles) {
+            if (oldFootY <= tile.y + 3 && newFootY >= tile.y
+              && right > tile.x && left < tile.x + TILE && tileIsActive(tile, world.fxTime)) {
+              enemy.y = tile.y - 32;
+              enemy.vy = 0;
+              enemy.grounded = true;
+              break;
+            }
           }
         }
         if (enemy.y > world.cameraY + view.height + 120) {
@@ -2035,11 +2148,9 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
       if (world.fallingHazardTimer <= 0) {
         const falling = FALLING_HAZARD_SETTINGS[difficultyLevel];
         world.fallingHazardTimer = falling.interval[0] + Math.random() * (falling.interval[1] - falling.interval[0]);
-        const visibleTiles = world.tiles.filter((tile) => tile.alive
-          && tile.y >= world.cameraY + 24
-          && tile.y <= world.cameraY + view.height - 82);
         const rows = new Map<number, Tile[]>();
-        for (const tile of visibleTiles) {
+        for (const tile of world.tiles) {
+          if (!tile.alive || tile.y < world.cameraY + 24 || tile.y > world.cameraY + view.height - 82) continue;
           const row = Math.round(tile.y);
           const tiles = rows.get(row) || [];
           tiles.push(tile);
@@ -2067,9 +2178,10 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         }
       }
 
+      const particleGravity = 560 * dt;
       for (const particle of world.particles) {
         particle.life -= dt;
-        if (particle.hazard !== "laser") particle.vy += 560 * dt;
+        if (particle.hazard !== "laser") particle.vy += particleGravity;
         particle.x += particle.vx * dt;
         particle.y += particle.vy * dt;
         if (particle.spin) particle.rotation = (particle.rotation || 0) + particle.spin * dt;
@@ -2083,7 +2195,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
           hurt(world);
         }
       }
-      world.particles = world.particles.filter((particle) => particle.life > 0);
+      recycleExpiredParticles(world);
 
       const maxCameraX = Math.max(0, VIEW_W - view.width);
       const targetCameraX = Math.min(maxCameraX, Math.max(0, p.x + PLAYER_W / 2 - view.width / 2));
@@ -2154,6 +2266,9 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
     };
 
     const draw = (world: World) => {
+      const useWorld3d = world3dEnabledRef.current && (supportsWorld3d(qualityRef.current) || showWorld3dPreview);
+      if (useWorld3d && !world3dRequested) requestWorld3d();
+      const world3d = useWorld3d ? world3dRenderer : null;
       const settings = activeQualitySettings(qualityRef.current, ultraFallbackRef.current, mobileHighThermalRef.current.active);
       const ultraActive = qualityRef.current === "ultra" && !ultraFallbackRef.current;
       const mobileHigh = qualityRef.current === "high" && window.matchMedia("(pointer: coarse)").matches;
@@ -2316,6 +2431,9 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
       }
       ctx.globalAlpha = 1;
 
+      if (!(benchmarkMode && benchmarkVariant === "background-off")) {
+        world3d?.drawBackground(ctx, theme, view.width, view.height, world.fxTime, world.cameraX, world.cameraY);
+      }
       ctx.save();
       ctx.translate(-world.cameraX, -world.cameraY);
       const platformMaterials = [
@@ -2462,24 +2580,26 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
           const wallPulse = .56 + Math.sin(world.fxTime * 3.1 + tile.phaseOffset) * .2;
           ctx.save();
           ctx.globalAlpha = phaseActive ? 1 : .18;
-          ctx.shadowBlur = ultraActive ? 0 : 18;
-          ctx.shadowColor = glow;
-          const wallFace = ctx.createLinearGradient(tile.x, tile.y, tile.x + TILE, tile.y + TILE);
-          wallFace.addColorStop(0, platformMaterials[0]);
-          wallFace.addColorStop(.4, platformMaterials[1]);
-          wallFace.addColorStop(1, platformMaterials[2]);
-          ctx.fillStyle = wallFace;
-          ctx.strokeStyle = glow;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(tile.x + 7, tile.y);
-          ctx.lineTo(tile.x + TILE - 7, tile.y + 4);
-          ctx.lineTo(tile.x + TILE, tile.y + 14);
-          ctx.lineTo(tile.x + TILE - 8, tile.y + TILE);
-          ctx.lineTo(tile.x + 8, tile.y + TILE - 4);
-          ctx.lineTo(tile.x, tile.y + 13);
-          ctx.closePath();
-          ctx.fill(); ctx.stroke();
+          if (!world3d?.drawBlock(ctx, tile, theme, glow)) {
+            ctx.shadowBlur = ultraActive ? 0 : 18;
+            ctx.shadowColor = glow;
+            const wallFace = ctx.createLinearGradient(tile.x, tile.y, tile.x + TILE, tile.y + TILE);
+            wallFace.addColorStop(0, platformMaterials[0]);
+            wallFace.addColorStop(.4, platformMaterials[1]);
+            wallFace.addColorStop(1, platformMaterials[2]);
+            ctx.fillStyle = wallFace;
+            ctx.strokeStyle = glow;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(tile.x + 7, tile.y);
+            ctx.lineTo(tile.x + TILE - 7, tile.y + 4);
+            ctx.lineTo(tile.x + TILE, tile.y + 14);
+            ctx.lineTo(tile.x + TILE - 8, tile.y + TILE);
+            ctx.lineTo(tile.x + 8, tile.y + TILE - 4);
+            ctx.lineTo(tile.x, tile.y + 13);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          }
           ctx.shadowBlur = 0;
           ctx.globalAlpha = wallPulse;
           ctx.strokeStyle = theme.secondary;
@@ -2505,9 +2625,10 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         ctx.restore();
         ctx.save();
         ctx.translate(0, -hover);
-        if (spriteCacheEnabled) {
+        const drewBlock3d = world3d?.drawBlock(ctx, tile, theme, glow);
+        if (!drewBlock3d && spriteCacheEnabled) {
           ctx.drawImage(getPlatformSurface(tile.cracked, glow), tile.x, tile.y, TILE, 40);
-        } else {
+        } else if (!drewBlock3d) {
         const underside = ctx.createLinearGradient(tile.x, tile.y + 16, tile.x, tile.y + 40);
         underside.addColorStop(0, platformMaterials[1]); underside.addColorStop(1, platformMaterials[2]);
         ctx.fillStyle = underside;
@@ -2724,11 +2845,9 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         ctx.restore();
       }
 
-      const visibleChests = [...world.chests];
-      if (world.roamingChest) visibleChests.push(world.roamingChest);
-      if (world.roamingChestSecondary) visibleChests.push(world.roamingChestSecondary);
-      for (const chest of visibleChests) {
-        if (!visible(chest.x, chest.y, 38, 36)) continue;
+      for (let index = 0; index < world.chests.length + 2; index += 1) {
+        const chest = chestAt(world, index);
+        if (!chest || !visible(chest.x, chest.y, 38, 36)) continue;
         ctx.save();
         const bob = chest.opened ? 0 : Math.sin(world.fxTime * 3.2 + chest.x * 0.02) * 1.5;
         ctx.translate(chest.x, chest.y + bob);
@@ -2783,12 +2902,12 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         ctx.save();
         ctx.translate(enemy.x + 19, enemy.y + 16);
         if (enemy.guardian) ctx.scale(1.65, 1.65);
-        const cachedEnemyVariant = world.sector - 1;
-        const cachedEnemyArchetype = (enemy.kind + world.sector - 1) % 3;
-        const cachedEnemySprite = getPreparedEnemySprite(cachedEnemyVariant, cachedEnemyArchetype, theme.accent, theme.secondary, theme.warning, false);
-        // Enemy bodies are immutable for a sector/archetype. Draw the prepared
-        // sprite and retain only health/freeze indicators as live canvas work.
-        ctx.drawImage(cachedEnemySprite, -26, -26, 52, 52);
+        if (!world3d?.drawEnemy(ctx, enemy, theme, world.fxTime)) {
+          const cachedEnemyVariant = world.sector - 1;
+          const cachedEnemyArchetype = (enemy.kind + world.sector - 1) % 3;
+          const cachedEnemySprite = getPreparedEnemySprite(cachedEnemyVariant, cachedEnemyArchetype, theme.accent, theme.secondary, theme.warning, false);
+          ctx.drawImage(cachedEnemySprite, -26, -26, 52, 52);
+        }
         if (enemy.frozen > 0) {
           ctx.globalAlpha = .72;
           ctx.strokeStyle = "#72ffef";
@@ -3243,14 +3362,16 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         metal.addColorStop(0.32, "#152b40");
         metal.addColorStop(1, "#030914");
 
+        const playerProfile = robotProfileRef.current || world.sector;
+        const drewPlayer3d = world3d?.drawPlayer(ctx, p, world.fxTime, theme, playerProfile);
         const bikiniAvatar = bikiniAvatarImageRef.current;
-        if (p.avatar === "bikini" && bikiniAvatar?.complete && bikiniAvatar.naturalWidth > 0) {
+        if (!drewPlayer3d && p.avatar === "bikini" && bikiniAvatar?.complete && bikiniAvatar.naturalWidth > 0) {
           ctx.save();
           ctx.shadowBlur = ultraActive ? 0 : 12;
           ctx.shadowColor = "#ff2b8a";
           drawAnimatedBikiniAvatar(ctx, bikiniAvatar, world.fxTime, p.vx, p.vy, !p.grounded);
           ctx.restore();
-        } else if (p.avatar === "bikini") {
+        } else if (!drewPlayer3d && p.avatar === "bikini") {
           // Cosmetic cheat: clearly adult arcade heroine with a stylised bikini outfit.
           ctx.strokeStyle = "#d9a48e";
           ctx.lineCap = "round";
@@ -3283,8 +3404,8 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
           ctx.strokeStyle = "#ff80b8"; ctx.stroke();
           ctx.fillStyle = "#ff2b8a";
           ctx.fillRect(-6, 14, 12, 5);
-        } else {
-        drawLevelRobot(ctx, robotProfileRef.current || world.sector, theme, world.fxTime, p.vx, p.vy, p.grounded, p.damage, ultraActive);
+        } else if (!drewPlayer3d) {
+        drawLevelRobot(ctx, playerProfile, theme, world.fxTime, p.vx, p.vy, p.grounded, p.damage, ultraActive);
         // Kept temporarily as a visual reference while the new level-specific
         // renderer is validated locally; it is not executed.
         if (false) {
@@ -3600,6 +3721,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
 
       drawStaticOverlay();
 
+      let drewDancer3d = false;
       if (world.status === "celebration") {
         const elapsed = 5 - world.celebrationTime;
         const beat = (Math.sin(elapsed * Math.PI * 2.4) + 1) / 2;
@@ -3626,7 +3748,12 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         ctx.translate(view.width / 2, view.height * .53);
         ctx.shadowBlur = 28;
         ctx.shadowColor = "#ff2b8a";
-        drawHologramDancer(ctx, elapsed, avatarHeight / 371);
+        if (world3d) ctx.globalCompositeOperation = "source-over";
+        drewDancer3d = world3d?.drawDancer(ctx, elapsed, avatarHeight) ?? false;
+        if (!drewDancer3d) {
+          ctx.globalCompositeOperation = "screen";
+          drawHologramDancer(ctx, elapsed, avatarHeight / 371);
+        }
         ctx.restore();
         ctx.globalCompositeOperation = "source-over";
         ctx.fillStyle = "#ffd84d";
@@ -3691,7 +3818,7 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
         ctx.restore();
       }
 
-      if (world.powerUpMessageTime > 0 && world.powerUpMessage) {
+      if (!drewDancer3d && world.powerUpMessageTime > 0 && world.powerUpMessage) {
         const alpha = Math.min(1, world.powerUpMessageTime * 2);
         const messageWidth = Math.min(view.width - 32, 460);
         const messageX = (view.width - messageWidth) / 2;
@@ -3802,11 +3929,13 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
     };
     frame = requestAnimationFrame(loop);
     return () => {
+      disposed = true;
+      world3dRenderer?.dispose();
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("skybreak-quality", resize);
     };
-  }, [finishInGameBenchmark, syncHud]);
+  }, [finishInGameBenchmark, syncHud, showWorld3dPreview, isDe]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -4024,6 +4153,16 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
               <h1 className={status === "upgrade" ? "upgrade-title" : undefined}>{overlayTitle}</h1>
             )}
             {status === "ready" && <p className="eyebrow">{`NIGHT CITY // 03:17 // ${APP_BUILD_CHANNEL === "dev" ? "LOCAL TEST // " : APP_BUILD_CHANNEL === "beta" ? "BETA // " : "FINAL // "}v${APP_VERSION}`}</p>}
+            {showWorld3dPreview && world3dEnabled && status === "ready" && (
+              <div role="status" className="world-3d-preview">
+                {world3dPreview && <img src={world3dPreview} width={104} height={64} alt="" />}
+                <strong>{world3dPreview
+                  ? (isDe ? "3D-Ansicht mit animiertem Hintergrund" : "3D view with animated background")
+                  : world3dPreview === false
+                    ? (isDe ? "3D nicht verfügbar. Das Spiel verwendet die 2D-Grafik." : "3D unavailable. The game uses 2D graphics.")
+                    : (isDe ? "3D-Ansicht wird geladen …" : "Loading 3D view…")}</strong>
+              </div>
+            )}
             <p>{overlayCopy}</p>
             {status === "chestChoice" ? (
               <div className="transition-panel" style={{ "--next-accent": LEVEL_THEMES[sector - 1].accent, "--next-secondary": LEVEL_THEMES[sector - 1].secondary } as React.CSSProperties}>
@@ -4154,6 +4293,15 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
                       <option value="ultra">Ultra</option>
                     </select>
                   </label>
+                  {supportsWorld3d(quality) && (
+                    <label className="quality-picker">
+                      <span>{isDe ? "3D-GRAFIK" : "3D GRAPHICS"}</span>
+                      <select value={world3dEnabled ? "on" : "off"} onChange={(event) => chooseWorld3d(event.target.value === "on")}>
+                        <option value="on">{isDe ? "An" : "On"}</option>
+                        <option value="off">{isDe ? "Aus" : "Off"}</option>
+                      </select>
+                    </label>
+                  )}
                   <label className="quality-picker">
                     <span>{isDe ? "AUFLÖSUNG" : "RESOLUTION"}</span>
                     <select value={renderResolution} onChange={(event) => chooseRenderResolution(event.target.value as RenderResolution)}>
@@ -4176,6 +4324,9 @@ export default function NeonAscent({ language = "en", languageHref = "./de/", ic
                     </button>
                   )}
                 </div>
+                <p className="graphics-hint">{isDe
+                  ? "Für die 3D-Spielwelt Hoch oder Ultra wählen und 3D-Grafik auf An stellen."
+                  : "To use the 3D world, select High or Ultra and set 3D Graphics to On."}</p>
                 <a className="reset-profile-button" href="./reset.html">
                   {isDe ? "SPIELSTAND ZURÜCKSETZEN" : "RESET LOCAL PROFILE"}
                 </a>

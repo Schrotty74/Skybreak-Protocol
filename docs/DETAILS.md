@@ -65,6 +65,8 @@ Every preset supports a frame-rate limit of 60 FPS, up to 120 FPS, or Unlimited.
 
 To unlock all levels, robot models and the hologram avatar in the local browser profile, switch **SFX OFF/ON** twice within five seconds, then switch **MUSIC OFF** within five seconds. The confirmation appears directly over the start screen. This unlocks content locally only.
 
+**3D graphics** is available on High and Ultra. It starts Off and uses WebGL2 when enabled. Player models, guardians, platforms and animated scenery expand the presentation while the game keeps its 2D collision checks. The performance figures below predate the optional 3D mode.
+
 ## Ultra, WebGPU and performance
 
 Ultra adds a full-scene WebGPU pipeline that requests the browser's high-performance GPU. On macOS, the browser maps WebGPU to Metal; on current NVIDIA and AMD systems it uses the browser's native GPU backend. Compared with High, Ultra renders denser multilayer fog and rain, energy grids, animated light beams, stronger bloom, screen-space neon reflections, chromatic treatment, tone mapping and resolution up to 4K.

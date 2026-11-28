@@ -1,9 +1,11 @@
 # Skybreak Protocol – Projektkontext
 
-**Stand:** 30. August 2026
+**Stand:** 28. November 2026
 
 **Öffentliche Version:** `1.0.1`
-**Arbeitsstand:** Final `1.0.1` veröffentlicht
+**Arbeitsstand:** Die Aktualisierung zu `1.0.1` enthält Optimierungen für Partikel, Kollisionsprüfungen und Ultra. Das [Prüfprotokoll](docs/PERFORMANCE.md) enthält die Messungen und den Umfang der Tests.
+
+Bei Hoch und Ultra lässt sich die Three.js-Ansicht im Startmenü einschalten. Sie ist anfangs aus. Der lokale Testlink `?drone3d=1` kann die Ansicht vorwählen, solange keine Wahl gespeichert ist. Jeder Sektor hat eigene animierte 3D-Objekte vor der bestehenden Kulisse. Der Siegestanz des Roboters nutzt ebenfalls sein 3D-Modell. Die Kollisionsberechnung bleibt zweidimensional.
 
 Die allgemeinen Arbeits-, Git-, Veröffentlichungs- und Repository-Datenschutzregeln stehen verbindlich in `AGENTS.md`. Diese Datei enthält den projektspezifischen technischen und funktionalen Kontext.
 

@@ -20,6 +20,8 @@ Data handling is documented in the [English Privacy Report](PRIVACY.md) and the 
 
 ## Play
 
+**Enable the 3D world.** In the start menu, set **Graphics** to **High** or **Ultra**, then set **3D Graphics** to **On**.
+
 - **English:** <https://schrotty74.github.io/Skybreak-Protocol/>
 - **German:** <https://schrotty74.github.io/Skybreak-Protocol/de/>
 
@@ -80,6 +82,8 @@ Four presets are available:
 - **High:** high resolution and extended effects
 - **Ultra:** WebGPU post-processing, GPU instancing, adaptive effects and resolution up to 4K with WebGL2 fallback
 
+On **High** and **Ultra**, set **3D graphics** to **On** in the start menu to see the new models. It is **Off** by default. The 3D view requires WebGL2. The browser remembers your choice.
+
 Every preset supports 60 FPS, up to 120 FPS or Unlimited frame-rate limits. Ultra can be demanding and may warm mobile devices.
 
 [Read the complete Ultra, WebGPU, F16, 120 Hz, iPhone and performance documentation →](docs/DETAILS.md#ultra-webgpu-and-performance)
@@ -87,7 +91,7 @@ Every preset supports 60 FPS, up to 120 FPS or Unlimited frame-rate limits. Ultr
 ## Technology
 
 - React 19 + TypeScript + Vite 8
-- Canvas 2D with WebGPU Ultra effects and WebGL2-compatible fallback
+- Canvas 2D, optional Three.js models and WebGPU Ultra effects
 - Web Worker for Ultra instance simulation and performance control
 - Web Audio API and original MP3 soundtrack
 - Pointer Events for mouse, touch and pen

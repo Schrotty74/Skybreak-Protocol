@@ -79,6 +79,7 @@ export type World = {
   roamingChestSector: number;
   collectedRoamingChestCounts: number[];
   particles: Particle[];
+  spareParticles: Particle[];
   cameraX: number;
   cameraY: number;
   score: number;
@@ -112,6 +113,48 @@ export type World = {
 
 export function tileIsActive(tile: Tile, time: number) {
   return tile.alive && (tile.mode !== "phase" || Math.sin(time * 2.6 + tile.phaseOffset) > -0.38);
+}
+
+export function chestAt(world: World, index: number) {
+  if (index < world.chests.length) return world.chests[index];
+  return index === world.chests.length ? world.roamingChest : world.roamingChestSecondary;
+}
+
+export function spawnParticle(
+  world: World, x: number, y: number, vx: number, vy: number, life: number, color: string,
+  blockExplosion?: BlockExplosionStyle, size?: number, rotation?: number, spin?: number,
+) {
+  const particle = world.spareParticles.pop();
+  if (!particle) {
+    world.particles.push({ x, y, vx, vy, life, color, blockExplosion, size, rotation, spin });
+    return;
+  }
+  particle.x = x;
+  particle.y = y;
+  particle.vx = vx;
+  particle.vy = vy;
+  particle.life = life;
+  particle.color = color;
+  particle.blockExplosion = blockExplosion;
+  particle.size = size;
+  particle.rotation = rotation;
+  particle.spin = spin;
+  world.particles.push(particle);
+}
+
+export function recycleExpiredParticles(world: World) {
+  const particles = world.particles;
+  let liveCount = 0;
+  for (const particle of particles) {
+    if (particle.life > 0) {
+      particles[liveCount++] = particle;
+    } else if (!particle.hazard && world.spareParticles.length < 512) {
+      // Only cosmetic particles are pooled. This bound limits retained memory
+      // after a large burst without limiting the number of active particles.
+      world.spareParticles.push(particle);
+    }
+  }
+  particles.length = liveCount;
 }
 
 export function buildLevel(sector = 1, variant = 0): Pick<World, "tiles" | "enemies" | "chests" | "objectives"> {
@@ -222,6 +265,7 @@ export function makeWorld(): World {
       avatar: "robot",
     },
     particles: [],
+    spareParticles: [],
     // Keep the ready screen aligned to the left world edge. A non-zero
     // starting offset is exposed on wide desktop canvases behind the overlay.
     cameraX: 0,

@@ -20,12 +20,13 @@ Dependencies (`node_modules`) are not published. The automatically generated loc
 
 ## Processing in the browser
 
-Skybreak Protocol stores only ten technically non-personal values in the local storage of the current browser:
+Skybreak Protocol stores eleven technically non-personal values in the local storage of the current browser:
 
 | Key | Content | Purpose | Transmission |
 |---|---|---|---|
 | `neon-ascent-highscore` | highest score reached locally | game progress | none |
 | `skybreak-quality` | selected graphics level | retain the device setting | none |
+| `skybreak-3d-graphics` | 3D graphics on or off | retain the graphics setting | none |
 | `skybreak-render-resolution` | selected internal render resolution | retain the device setting | none |
 | `skybreak-level-difficulties` | difficulty selected for each level | retain the game setting | none |
 | `skybreak-ultra-frame-rate` | selected 60 FPS, up-to-120 FPS, or Unlimited limit | retain the device setting | none |

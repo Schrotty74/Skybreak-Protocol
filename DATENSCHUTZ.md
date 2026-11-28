@@ -20,12 +20,13 @@ Abhängigkeiten (`node_modules`) werden nicht veröffentlicht. Der automatisch e
 
 ## Verarbeitung im Browser
 
-Skybreak Protocol speichert nur zehn technisch nicht personenbezogene Werte im lokalen Speicher des jeweiligen Browsers:
+Skybreak Protocol speichert elf technisch nicht personenbezogene Werte im lokalen Speicher des jeweiligen Browsers:
 
 | Schlüssel | Inhalt | Zweck | Übertragung |
 |---|---|---|---|
 | `neon-ascent-highscore` | höchste lokal erreichte Punktzahl | Spielstand | keine |
 | `skybreak-quality` | gewählte Grafikstufe | Geräteeinstellung beibehalten | keine |
+| `skybreak-3d-graphics` | 3D-Grafik ein oder aus | Grafikwahl beibehalten | keine |
 | `skybreak-render-resolution` | gewählte interne Renderauflösung | Geräteeinstellung beibehalten | keine |
 | `skybreak-level-difficulties` | je Level gewählte Schwierigkeit | Spieleinstellung beibehalten | keine |
 | `skybreak-ultra-frame-rate` | gewähltes Limit 60 FPS, bis 120 FPS oder ohne Limit | Geräteeinstellung beibehalten | keine |

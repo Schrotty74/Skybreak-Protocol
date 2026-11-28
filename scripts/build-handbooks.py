@@ -67,6 +67,8 @@ TEXT = {
         "intro": "Skybreak Protocol ist ein vertikales Cyberpunk-Arcade-Spiel. Jedes der vierzehn Levels ist ein vollständiger Aufstieg über 15 Etagen mit eigener Kulisse, Musik und Schwierigkeit. Durchbrich Plattformen, schalte Drohnen aus und erreiche den Sendeturm.",
         "facts": [("ZIEL", "Level 14 erreichen"), ("START", "3 Leben"), ("LEVEL", "14 Sektoren"), ("SPEICHERUNG", "Highscore und Einstellungen lokal")],
         "start": "SCHNELLSTART",
+        "start_3d_title": "3D-SPIELWELT EINSCHALTEN",
+        "start_3d": "Im Startmenü unter GRAFIK Hoch oder Ultra wählen. Dann 3D-GRAFIK auf An stellen. Die Voreinstellung ist Aus. Ohne WebGL2 bleibt die 2D-Grafik aktiv.",
         "start_steps": [
             "AUFSTIEG STARTEN wählen.",
             "Mit links/rechts unter eine beschädigte Plattform laufen.",
@@ -101,8 +103,8 @@ TEXT = {
             ("FPS AN/AUS", "Leistungsanzeige", "Zeigt oder verbirgt FPS und Framezeit lokal. Auf Desktop erscheinen zusätzlich CPU-Werte."),
             ("FULLSCREEN", "Vollbild", "Vollbild starten; auf iPhone erklärt APP-MODUS die Installation."),
             ("PAUSE", "Pause", "Spiel anhalten oder fortsetzen. Tastatur: P oder Esc."),
-            ("GRAPHICS", "Grafik", "Niedrig, Mittel, Hoch oder Ultra auswählen. Grafik, Auflösung, Bildraten-Limit und Showcase stehen im Startmenü direkt über dem lokalen Spielstand-Reset."),
-            ("RESOLUTION", "Auflösung", "iPhone 17 Pro: Ultra erreicht 60 FPS bei 1080p. 4K Ultra ist kein 60-FPS-Mobilmodus."),
+            ("GRAPHICS", "Grafik", "Niedrig, Mittel, Hoch oder Ultra auswählen. Bei Hoch und Ultra lässt sich 3D-Grafik im Startmenü einschalten. Sie ist anfangs aus."),
+            ("RESOLUTION", "Auflösung", "Im Test vor der 3D-Option erreichte Ultra auf dem iPhone 17 Pro bei 1080p 60 FPS. 4K Ultra ist kein 60-FPS-Mobilmodus."),
             ("FRAME RATE LIMIT", "Bildraten-Limit", "60 FPS, bis 120 FPS oder ohne Limit wählen. Höhere Bildraten erhöhen Last und Stromverbrauch."),
             ("SHOWCASE", "Desktop-Benchmark", "Startet einen 30-Sekunden-Showcase mit autonom kletterndem Roboter, zerstörten Blöcken und hohen Effektbudgets. Das Ergebnis bleibt ausschließlich lokal."),
             ("DIFFICULTY", "Schwierigkeit", "Steht direkt bei der Startlevel-Wahl. Leicht, Mittel oder Schwer wählen; die Wahl wird in den nächsten Level übernommen."),
@@ -140,7 +142,7 @@ TEXT = {
         "settings": "EINSTELLUNGEN, AUDIO UND OFFLINE-MODUS",
         "settings_cards": [
             ("SCHWIERIGKEIT", "Leicht ist der Einstiegsmodus mit 8 Leben, vier langsamen Patrouillen, einem Wächter mit zwei Treffern, vier Phasenblöcken und vier Bewegungsstegen. Mittel nutzt fünf Patrouillen, zwei Wächter, acht Phasenblöcke und sechs Bewegungsstege. Schwer nutzt sechs Patrouillen, zwei Wächter, zwölf Phasenblöcke und acht Bewegungsstege. Diese Werte sind in allen Leveln gleich."),
-            ("GRAFIK", "Auf einem iPhone 17 Pro erreicht Ultra bei 1080p 60 FPS. 4K Ultra ist kein 60-FPS-Mobilmodus. Ultra kann das Gerät dennoch erwärmen. Zerstörte Blöcke explodieren in Ultra passend zur Welt; Hoch nutzt weniger Fragmente. Bei Hitze, Sonne oder Erwärmung Mittel oder Niedrig wählen."),
+            ("GRAFIK", "Hoch und Ultra bieten optionale 3D-Figuren, Blöcke und Kulissen. Fehlt WebGL2, verwendet das Spiel 2D. Ultra kann das Gerät erwärmen. Bei Bedarf 3D ausschalten oder Mittel beziehungsweise Niedrig wählen."),
             ("BILDRATEN-LIMIT", "Für jede Grafikstufe 60 FPS, bis 120 FPS oder ohne Limit wählen. Höhere Bildraten erhöhen Wärme und Akkuverbrauch; der adaptive Wärmeschutz kann Effekte reduzieren."),
             ("SHOWCASE", "Nur am Desktop: Nach zwei Sekunden Aufwärmen läuft ein 30-Sekunden-Showcase mit autonomem Roboter und besonders hoher Effektlast. Das lokale Ergebnis nennt Grafikstufe, Auflösung, Limit, FPS, Framezeit, CPU- und – sofern vom Browser verfügbar – GPU-Zeit."),
             ("SAFARI 120 HZ", "Bei einem 120-Hz-Bildschirm: Safari-Einstellungen, Erweitert, Feature Flags; Prefer Page Rendering Updates near 60fps deaktivieren, Safari vollständig beenden und neu öffnen. Chrome und Firefox folgen normalerweise der Bildwiederholrate des Bildschirms."),
@@ -183,6 +185,8 @@ TEXT = {
         "intro": "Skybreak Protocol is a vertical cyberpunk arcade game. Each of the fourteen levels is a complete 15-floor ascent with its own scenery, music, and difficulty. Break platforms, disable drones, and reach the transmission tower.",
         "facts": [("GOAL", "Reach level 14"), ("START", "3 lives"), ("LEVELS", "14 sectors"), ("STORAGE", "Local high score and settings")],
         "start": "QUICK START",
+        "start_3d_title": "ENABLE THE 3D WORLD",
+        "start_3d": "In the start menu, set GRAPHICS to High or Ultra. Then set 3D GRAPHICS to On. The setting starts Off. Browsers without WebGL2 use the 2D graphics.",
         "start_steps": [
             "Select START ASCENT.",
             "Move left or right below a damaged platform.",
@@ -217,8 +221,8 @@ TEXT = {
             ("FPS ON/OFF", "Performance display", "Shows or hides local FPS and frame time. Desktop also shows CPU values."),
             ("FULLSCREEN", "Fullscreen", "Enter fullscreen; on iPhone, APP MODE explains installation."),
             ("PAUSE", "Pause", "Pause or resume the game. Keyboard: P or Esc."),
-            ("GRAPHICS", "Graphics", "Select Low, Medium, High, or Ultra. Graphics, resolution, frame-rate limit, and Showcase are grouped in the start menu directly above the local-profile reset."),
-            ("RESOLUTION", "Resolution", "iPhone 17 Pro: Ultra reaches 60 FPS at 1080p. 4K Ultra is not a 60 FPS mobile mode."),
+            ("GRAPHICS", "Graphics", "Select Low, Medium, High, or Ultra. On High and Ultra, use 3D Graphics in the start menu to enable the new models. It starts Off."),
+            ("RESOLUTION", "Resolution", "Before the 3D option, Ultra reached 60 FPS at 1080p on the iPhone 17 Pro. 4K Ultra is not a 60 FPS mobile mode."),
             ("FRAME RATE LIMIT", "Frame rate limit", "Choose 60 FPS, up to 120 FPS, or Unlimited. Higher frame rates increase load and power use."),
             ("SHOWCASE", "Desktop benchmark", "Starts a 30-second showcase with an autonomous climbing robot, block destruction, and high effect budgets. The result remains entirely local."),
             ("DIFFICULTY", "Difficulty", "Located directly next to the start-level choice. Select Easy, Medium, or Hard; the choice carries into the next level."),
@@ -256,7 +260,7 @@ TEXT = {
         "settings": "SETTINGS, AUDIO, AND OFFLINE MODE",
         "settings_cards": [
             ("DIFFICULTY", "Easy is the onboarding mode with 8 lives, four slow patrols, one two-hit guardian, four phase blocks, and four moving routes. Medium uses five patrols, two guardians, eight phase blocks, and six moving routes. Hard uses six patrols, two guardians, twelve phase blocks, and eight moving routes. These values are identical in every level."),
-            ("GRAPHICS", "On an iPhone 17 Pro, Ultra reaches 60 FPS at 1080p. 4K Ultra is not a 60 FPS mobile mode. Ultra can still warm the device. Destroyed blocks use world-specific explosions in Ultra; High uses fewer fragments. In heat, sunlight, or when warm, choose Medium or Low."),
+            ("GRAPHICS", "High and Ultra offer optional 3D characters, blocks and scenery. The game uses 2D graphics when WebGL2 is unavailable. If Ultra warms your device, turn off 3D or choose Medium or Low."),
             ("FRAME RATE LIMIT", "For every graphics preset, choose 60 FPS, up to 120 FPS, or Unlimited. Higher frame rates increase heat and battery use; adaptive thermal protection can reduce effects."),
             ("SHOWCASE", "Desktop only: after a two-second warm-up, a 30-second showcase runs an autonomous robot with especially high effect load. The local result lists graphics preset, resolution, limit, FPS, frame time, CPU time and, when exposed by the browser, GPU time."),
             ("SAFARI 120 HZ", "For Safari on a 120 Hz display: Settings, Advanced, Feature Flags; disable Prefer Page Rendering Updates near 60fps, then quit Safari fully and reopen it. Chrome and Firefox normally follow the display refresh rate."),
@@ -453,6 +457,7 @@ def draw_quick_start(c, data, page_no):
         c.setFont("SkyMonoBold", 7.2)
         c.drawString(line_x, line_y, button)
         draw_wrapped(c, body, line_x, line_y - 11, column_width, size=6.7, leading=8, fill=MUTED, max_lines=2)
+    card(c, MARGIN, 118, width, 62, data["start_3d_title"], data["start_3d"], YELLOW, 8.5)
     c.showPage()
 
 

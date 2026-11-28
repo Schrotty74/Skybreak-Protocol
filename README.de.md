@@ -16,6 +16,8 @@ Der Umgang mit Daten ist im [Datenschutzbericht](DATENSCHUTZ.md) und im [English
 
 ## Spielen
 
+**3D-Spielwelt einschalten.** Im Startmenü unter **Grafik** die Stufe **Hoch** oder **Ultra** wählen und **3D-Grafik** auf **An** stellen.
+
 - **English:** <https://schrotty74.github.io/Skybreak-Protocol/>
 - **Deutsch:** <https://schrotty74.github.io/Skybreak-Protocol/de/>
 
@@ -76,6 +78,8 @@ Vier Stufen stehen zur Verfügung:
 - **Hoch:** hohe Auflösung und erweiterte Effekte
 - **Ultra:** WebGPU-Post-Processing, GPU-Instancing sowie adaptive Effekte und Auflösung bis 4K mit WebGL2-Fallback
 
+Bei **Hoch** und **Ultra** lässt sich im Startmenü unter **3D-Grafik** zwischen **An** und **Aus** wechseln. Die Voreinstellung ist **Aus**. Für die 3D-Ansicht braucht der Browser WebGL2. Die Wahl bleibt im Browser gespeichert.
+
 Für jede Stufe können 60 FPS, bis 120 FPS oder ohne Limit gewählt werden. Ultra ist anspruchsvoll und kann Mobilgeräte erwärmen.
 
 [Vollständige Dokumentation zu Ultra, WebGPU, F16, 120 Hz, iPhone und Leistung lesen →](docs/DETAILS.de.md#ultra-webgpu-und-leistung)
@@ -83,7 +87,7 @@ Für jede Stufe können 60 FPS, bis 120 FPS oder ohne Limit gewählt werden. Ult
 ## Technik
 
 - React 19 + TypeScript + Vite 8
-- Canvas 2D mit WebGPU-Ultra-Effekten und WebGL2-kompatiblem Fallback
+- Canvas 2D, optionale Three.js-Modelle und WebGPU-Ultra-Effekte
 - Web Worker für Ultra-Instanzsimulation und Leistungssteuerung
 - Web Audio API und eigener MP3-Soundtrack
 - Pointer Events für Maus, Touch und Stift

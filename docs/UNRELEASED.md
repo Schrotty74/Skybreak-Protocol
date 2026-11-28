@@ -2,7 +2,7 @@
 
 ## Umgesetzt
 
-Noch keine weiteren Punkte festgelegt.
+Die Aktualisierung vom 28. November 2026 steht in den [Versionshinweisen](releases/1.0.1.md) und im [Prüfprotokoll](PERFORMANCE.md).
 
 ## Geplant: Grafik und Präsentation
 

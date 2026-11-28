@@ -5,7 +5,12 @@ type UltraTick = {
   frameRateMode: "60" | "120" | "unlimited";
   mobile: boolean;
   rainCount: number;
+  buffer?: ArrayBuffer;
 };
+
+const MAX_INSTANCES = 240;
+const INSTANCE_FLOATS = 8;
+const BUFFER_BYTES = MAX_INSTANCES * INSTANCE_FLOATS * Float32Array.BYTES_PER_ELEMENT;
 
 let averageFrameTime = 16.67;
 let renderScale = 1;
@@ -18,6 +23,23 @@ const hash = (value: number) => {
   const x = Math.sin(value * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
+
+const rain = Array.from({ length: MAX_INSTANCES }, (_, index) => {
+  const seed = hash(index + 1);
+  const pink = hash(index + 91) > 0.72;
+  return {
+    x: hash(index + 17),
+    y: hash(index + 53),
+    vx: 0.035 + seed * 0.045,
+    vy: 0.42 + seed * 0.5,
+    width: 0.0007 + seed * 0.0015,
+    height: 0.018 + hash(index + 31) * 0.055,
+    r: pink ? 1 : 0.05,
+    g: pink ? 0.08 : 0.76,
+    b: pink ? 0.46 : 1,
+    alpha: 0.14 + seed * 0.24,
+  };
+});
 
 self.onmessage = (event: MessageEvent<UltraTick>) => {
   const message = event.data;
@@ -50,31 +72,32 @@ self.onmessage = (event: MessageEvent<UltraTick>) => {
   // Keep the gameplay canvas untouched. Under sustained GPU pressure the
   // worker reduces only atmospheric instances before lowering post quality.
   const density = postQuality === 2 ? 1 : postQuality === 1 ? .68 : .42;
-  const count = Math.max(32, Math.min(240, Math.round(message.rainCount * density)));
-  const instances = new Float32Array(count * 8);
+  const count = Math.max(32, Math.min(MAX_INSTANCES, Math.round(message.rainCount * density)));
+  const buffer = message.buffer ?? new ArrayBuffer(BUFFER_BYTES);
+  const instances = new Float32Array(buffer);
   const seconds = message.time * 0.001;
   for (let index = 0; index < count; index += 1) {
-    const offset = index * 8;
-    const seed = hash(index + 1);
-    const pink = hash(index + 91) > 0.72;
-    instances[offset] = (hash(index + 17) + seconds * (0.035 + seed * 0.045)) % 1;
-    instances[offset + 1] = (hash(index + 53) + seconds * (0.42 + seed * 0.5)) % 1;
-    instances[offset + 2] = 0.0007 + seed * 0.0015;
-    instances[offset + 3] = 0.018 + hash(index + 31) * 0.055;
-    instances[offset + 4] = pink ? 1 : 0.05;
-    instances[offset + 5] = pink ? 0.08 : 0.76;
-    instances[offset + 6] = pink ? 0.46 : 1;
-    instances[offset + 7] = 0.14 + seed * 0.24;
+    const offset = index * INSTANCE_FLOATS;
+    const drop = rain[index];
+    instances[offset] = (drop.x + seconds * drop.vx) % 1;
+    instances[offset + 1] = (drop.y + seconds * drop.vy) % 1;
+    instances[offset + 2] = drop.width;
+    instances[offset + 3] = drop.height;
+    instances[offset + 4] = drop.r;
+    instances[offset + 5] = drop.g;
+    instances[offset + 6] = drop.b;
+    instances[offset + 7] = drop.alpha;
   }
 
   self.postMessage({
     type: "frame",
-    buffer: instances.buffer,
+    buffer,
+    count,
     renderScale,
     targetFps,
     postQuality,
     averageFrameTime,
-  }, { transfer: [instances.buffer] });
+  }, { transfer: [buffer] });
 };
 
 export {};

@@ -7,6 +7,7 @@ const legacyProfileKeys = [
   "skybreak-level-difficulties",
   "skybreak-mobile-ultra-120",
   "skybreak-quality",
+  "skybreak-3d-graphics",
   "skybreak-render-resolution",
   "skybreak-show-fps",
   "skybreak-ultra-120",
