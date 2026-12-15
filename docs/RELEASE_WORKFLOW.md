@@ -33,7 +33,7 @@ Final übernimmt beim ersten Start einmalig vorhandene, ältere Spielstände in 
 
 Der Build führt `scripts/verify-release.mjs` aus. Eine Beta- oder Final-Version kann nicht gebaut werden, wenn einer der beiden ausführlichen Changelogs fehlt, offensichtlich unvollständig ist oder mehr als eine Versionsüberschrift enthält.
 
-Nach dem Push erstellt `.github/workflows/publish-release.yml` automatisch den Tag und den GitHub Release. Versionen mit `-beta.N` werden als Prerelease markiert; Versionen ohne Zusatz als Final Release. Die Release-Seite enthält wegen der englischen Standardseite nur den englischen Changelog und genau eine Versionsüberschrift. Der separate deutsche Changelog bleibt in der deutschen README verlinkt. Der Workflow erzeugt außerdem ein versioniertes Offline-ZIP und lädt es unter **Assets** hoch. Bei einer Korrektur derselben Version werden Release-Text und ZIP aktualisiert.
+Nach dem Push erstellt `.github/workflows/publish-release.yml` automatisch den Tag und den GitHub Release. Versionen mit `-beta.N` werden als Prerelease markiert; Versionen ohne Zusatz als Final Release. Die Release-Seite enthält wegen der englischen Standardseite nur den englischen Changelog und genau eine Versionsüberschrift. Der separate deutsche Changelog bleibt in der deutschen README verlinkt. Der Workflow erzeugt außerdem ein versioniertes Offline-ZIP und lädt es unter **Assets** hoch. Der Workflow prüft die SHA-256-Prüfsumme des ZIPs und lädt `SHA256SUMS.txt` mit hoch. Bei einer Korrektur derselben Version aktualisiert er Release-Text, ZIP und Prüfsummendatei. Änderungen nur am Workflow lösen kein Release aus.
 
 ## Update-Prüfung im Spiel
 

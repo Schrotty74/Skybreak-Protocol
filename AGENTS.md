@@ -4,6 +4,8 @@ Vor jeder Projektarbeit zuerst `PROJECT_CONTEXT.md` und `NEXT_STEPS.md` lesen.
 
 ## Verbindliche Arbeitsregeln
 
+- Für jede öffentliche Beta und Final genau eine `SHA256SUMS.txt` mit einem SHA-256-Wert pro Download erstellen, prüfen und hochladen. Einzelne `.sha256`-Dateien nicht als Release-Anhänge veröffentlichen.
+
 - `PROJECT_CONTEXT.md` ist die dauerhafte Quelle für den aktuellen Projektkontext.
 - `NEXT_STEPS.md` enthält nur tatsächlich offene Aufgaben, bestätigte Bugs und konkrete nächste Schritte.
 - Bei relevanten Änderungen an Funktionen, Architektur, Datenformaten, Datenschutz, Build/Release oder offenen Aufgaben die betroffenen Kontextdateien im selben Auftrag aktualisieren.

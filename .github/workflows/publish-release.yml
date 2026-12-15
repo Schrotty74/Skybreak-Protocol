@@ -7,7 +7,6 @@ on:
       - "package.json"
       - "package-lock.json"
       - "docs/releases/**"
-      - ".github/workflows/publish-release.yml"
   workflow_dispatch:
 
 permissions:
@@ -36,6 +35,8 @@ jobs:
           ARCHIVE="Skybreak-Protocol-${VERSION}-offline.zip"
           tail -n +3 "$NOTES_EN" > release-notes.md
           (cd release && zip -r "../${ARCHIVE}" "Skybreak-Protocol-${VERSION}")
+          sha256sum -- "$ARCHIVE" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "Skybreak Protocol $TAG" --notes-file release-notes.md
           else
@@ -45,4 +46,4 @@ jobs:
               gh release create "$TAG" --target "$GITHUB_SHA" --title "Skybreak Protocol $TAG" --notes-file release-notes.md --latest
             fi
           fi
-          gh release upload "$TAG" "$ARCHIVE" --clobber
+          gh release upload "$TAG" "$ARCHIVE" SHA256SUMS.txt --clobber
